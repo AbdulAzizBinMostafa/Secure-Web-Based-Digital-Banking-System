@@ -1,154 +1,159 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-bold text-2xl text-slate-800 leading-tight">
-            {{ __('My Dashboard') }}
+        <h2 class="font-bold text-xl text-slate-800 leading-tight">
+            {{ __('Banking Dashboard') }}
         </h2>
     </x-slot>
 
-    <div class="py-10">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-8">
-            
-            <!-- SUCCESS MESSAGE ALERT -->
-            @if(session('success'))
-                <div class="p-4 border-l-4 border-green-500 text-green-800 rounded-r-lg bg-green-50 shadow-sm flex items-center gap-3">
-                    <svg class="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                    <span class="font-semibold">{{ session('success') }}</span>
-                </div>
-            @endif
+    <div class="py-10 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
 
-            <!-- BALANCE CREDIT CARD -->
-            <div class="relative bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-900 rounded-3xl p-8 shadow-2xl text-white overflow-hidden max-w-md">
-                <div class="absolute top-0 right-0 -mr-8 -mt-8 w-32 h-32 rounded-full bg-white opacity-10 blur-xl"></div>
-                <div class="absolute bottom-0 left-0 -ml-8 -mb-8 w-24 h-24 rounded-full bg-white opacity-10 blur-lg"></div>
-                
-                <div class="relative z-10">
-                    <div class="flex justify-between items-center mb-6">
-                        <h3 class="text-sm font-medium tracking-widest uppercase flex items-center gap-2">
-                            @if(session('duress_mode'))
-                                <span class="text-red-400 font-bold flex items-center gap-2">
-                                    <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
-                                    SAFE MODE ACTIVE
-                                </span>
-                            @else
-                                <span class="text-blue-200">Available Balance</span>
-                            @endif
-                        </h3>
-                        <svg class="w-8 h-8 text-blue-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
-                    </div>
-                    <p class="text-5xl font-black tracking-tight mb-8">${{ number_format($account->balance ?? 0, 2) }}</p>
-                    <div class="flex justify-between items-end">
-                        <div>
-                            <p class="text-xs text-blue-300 uppercase tracking-widest mb-1">Account Number</p>
-                            <p class="font-mono text-lg tracking-widest">{{ $account->account_number ?? 'N/A' }}</p>
-                        </div>
-                        <div class="text-right">
-                            <span class="text-xs text-blue-300 uppercase tracking-widest">Status</span>
-                            <p class="font-semibold text-green-400 capitalize">{{ $account->status ?? 'Active' }}</p>
-                        </div>
-                    </div>
+        @if($safeMode)
+            <div class="p-6 bg-red-600 text-white rounded-3xl shadow-lg border-2 border-red-800 flex flex-wrap justify-between items-center gap-4">
+                <div>
+                    <span class="inline-block px-3 py-1 bg-white/20 rounded-full text-xs font-black uppercase tracking-widest mb-2">
+                        System Safe Mode Active
+                    </span>
+                    <h3 class="text-xl font-black">All Banking Features Are Temporarily Blocked</h3>
+                    <p class="text-sm text-red-100 mt-1">
+                        Fund transfers, payment links, virtual accounts, statements, and profile edits are disabled by the Super Administrator. You can view your balance and log out safely.
+                    </p>
                 </div>
+
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="bg-white text-red-700 hover:bg-red-50 font-black px-5 py-3 rounded-xl text-sm shadow transition">
+                        Log Out Safely
+                    </button>
+                </form>
+            </div>
+        @endif
+
+        @if(session('success'))
+            <div class="p-4 bg-green-100 text-green-800 font-bold rounded-xl border border-green-200">
+                {{ session('success') }}
+            </div>
+        @endif
+
+        @if($errors->any())
+            <div class="p-4 bg-red-100 text-red-800 font-bold rounded-xl border border-red-200">
+                {{ $errors->first() }}
+            </div>
+        @endif
+
+        <!-- Account Summary Card -->
+        <div class="bg-slate-900 text-white p-8 rounded-3xl shadow-lg flex flex-wrap justify-between items-center gap-6">
+            <div>
+                <p class="text-xs uppercase tracking-widest text-slate-400 font-bold">Available Balance</p>
+                <p class="text-4xl font-black mt-1">
+                    ${{ $account ? number_format($account->balance, 2) : '0.00' }}
+                </p>
+                <p class="text-sm font-mono text-slate-300 mt-2">
+                    Account No: {{ $account->account_number ?? 'Not Assigned' }}
+                </p>
             </div>
 
-            <!-- MODULE 3: ADMIN & FRAUD MANAGEMENT TOOLS -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-                <!-- Naimul's Payment Link -->
-                <div class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 relative overflow-hidden">
-                    <div class="absolute top-0 right-0 w-24 h-24 bg-indigo-50 rounded-bl-full -z-10"></div>
-                    <div class="flex items-center gap-3 mb-4">
-                        <div class="p-2 bg-indigo-100 text-indigo-600 rounded-lg">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
-                        </div>
-                        <h3 class="font-bold text-lg text-slate-800">TTL Payment Link</h3>
-                    </div>
-                    <p class="text-sm text-slate-500 mb-5">Create a secure payment URL and QR Code that self-destructs in exactly 15 minutes.</p>
-                    
-                    <form method="POST" action="{{ route('payment.create') }}" class="flex gap-3">
+            @if(!$safeMode)
+                <div class="flex flex-wrap gap-3">
+                    <a href="{{ route('transfer') }}" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-3 rounded-xl text-sm transition">
+                        Send Money
+                    </a>
+                    <a href="{{ route('profile.edit') }}" class="bg-slate-700 hover:bg-slate-600 text-white font-bold px-5 py-3 rounded-xl text-sm transition">
+                        Secure Profile
+                    </a>
+                </div>
+            @endif
+        </div>
+
+        <!-- Banking Features (Locked during Safe Mode) -->
+        @if(!$safeMode)
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- TTL Payment Link -->
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+                    <h3 class="font-bold text-slate-800 text-lg mb-2">15-Minute Secure Payment Link</h3>
+                    <p class="text-xs text-slate-500 mb-4">Generate a one-time payment link and QR code that auto-expires.</p>
+                    <form method="POST" action="{{ route('payment.create') }}" class="flex gap-2">
                         @csrf
-                        <div class="relative flex-1">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 font-bold">$</div>
-                            <input type="number" step="0.01" name="amount" placeholder="0.00" required class="block w-full pl-7 border-slate-200 rounded-xl shadow-sm focus:border-indigo-500 focus:ring focus:ring-indigo-200 transition px-3 py-2.5 bg-slate-50">
-                        </div>
-                        <button type="submit" class="bg-indigo-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-indigo-700 shadow-lg shadow-indigo-200 transition transform hover:-translate-y-0.5">Generate</button>
+                        <input type="number" step="0.01" min="1" name="amount" required placeholder="Amount ($)"
+                            class="w-full rounded-xl border-slate-300 text-sm px-3 py-2">
+                        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl text-xs whitespace-nowrap">
+                            Generate Link
+                        </button>
                     </form>
 
                     @if(session('pay_link'))
-                        <div class="mt-5 p-4 bg-indigo-50 border border-indigo-100 rounded-2xl shadow-sm">
-                            <p class="font-bold text-indigo-800 text-sm mb-2 flex items-center gap-2">
-                                <span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
-                                Link Active (Valid for 15m):
-                            </p>
-                            <a href="{{ session('pay_link') }}" target="_blank" class="text-indigo-600 hover:text-indigo-800 transition underline text-sm break-all font-medium">{{ session('pay_link') }}</a>
-                            <div class="mt-3 bg-white p-2 rounded-xl inline-block shadow-sm border border-indigo-100">
-                                <img src="{{ session('qr_code') }}" alt="QR Code" class="w-24 h-24">
-                            </div>
+                        <div class="mt-4 p-4 bg-slate-50 rounded-2xl border border-slate-200 text-center space-y-2">
+                            <img src="{{ session('qr_code') }}" alt="Payment QR" class="mx-auto rounded-lg">
+                            <p class="text-xs font-mono break-all text-indigo-700">{{ session('pay_link') }}</p>
                         </div>
                     @endif
                 </div>
 
-                <!-- Mahim's Virtual Account -->
-                <div class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 relative overflow-hidden flex flex-col">
-                    <div class="absolute top-0 right-0 w-24 h-24 bg-slate-50 rounded-bl-full -z-10"></div>
-                    <div class="flex items-center gap-3 mb-4">
-                        <div class="p-2 bg-slate-800 text-white rounded-lg">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
-                        </div>
-                        <h3 class="font-bold text-lg text-slate-800">Disposable Virtual Card</h3>
+                <!-- Disposable Virtual Account -->
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 flex flex-col justify-between">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-lg mb-2">Disposable Virtual Account</h3>
+                        <p class="text-xs text-slate-500 mb-4">Create a single-use virtual account number for safe online payments.</p>
                     </div>
-                    <p class="text-sm text-slate-500 mb-6 flex-grow">Generate a secure one-time account number for unsafe online purchases to completely protect your main balance from theft.</p>
-                    
                     <form method="POST" action="{{ route('virtual.create') }}">
                         @csrf
-                        <button type="submit" class="bg-slate-800 text-white px-4 py-3.5 rounded-xl text-sm font-bold hover:bg-slate-900 w-full shadow-lg shadow-slate-200 transition transform hover:-translate-y-0.5">
-                            Generate Virtual Account Number
+                        <button type="submit" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition">
+                            Create Disposable Virtual Account
                         </button>
                     </form>
                 </div>
             </div>
+        @else
+            <div class="p-6 bg-slate-100 border border-slate-200 rounded-3xl text-center text-slate-500 text-sm font-semibold">
+                Transfers, payment links, virtual accounts, and statement exports are locked until Safe Mode is turned off.
+            </div>
+        @endif
 
-            <!-- RECENT TRANSACTIONS TABLE -->
-            <div class="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
-                <div class="flex justify-between items-center p-6 border-b border-slate-100 bg-slate-50/50">
-                    <h3 class="text-lg font-bold text-slate-800">Recent Transactions</h3>
-                    <a href="{{ route('history.export') }}" class="text-sm font-semibold bg-white border border-slate-200 text-slate-700 px-4 py-2 rounded-full shadow-sm hover:bg-slate-50 hover:text-blue-600 transition flex items-center gap-2">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-                        Export CSV
-                    </a>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-slate-100">
-                        <thead class="bg-slate-50">
-                            <tr>
-                                <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Date</th>
-                                <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Reference</th>
-                                <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Description</th>
-                                <th class="px-6 py-4 text-right text-xs font-bold text-slate-500 uppercase tracking-wider">Amount</th>
-                            </tr>
-                        </thead>
-                        <tbody class="bg-white divide-y divide-slate-100">
-                            @forelse($transactions as $trx)
-                            <tr class="hover:bg-slate-50 transition">
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-600">{{ $trx->created_at->format('M d, Y h:i A') }}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-400 font-mono">
-                                    {{ $trx->reference_no }}
-                                    @if($trx->is_flagged)
-                                        <span class="ml-3 px-2.5 py-1 bg-red-100 text-red-700 border border-red-200 text-[10px] uppercase rounded-full font-bold tracking-widest shadow-sm" title="{{ $trx->fraud_reason }}">
-                                            Flagged
-                                        </span>
-                                    @endif
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700 font-medium">{{ $trx->description }}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-bold {{ $trx->type == 'credit' ? 'text-green-600' : 'text-slate-900' }}">
-                                    {{ $trx->type == 'credit' ? '+' : '-' }}${{ number_format($trx->amount, 2) }}
-                                </td>
-                            </tr>
-                            @empty
-                            <tr><td colspan="4" class="px-6 py-12 text-center text-slate-500">No transactions found.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
+        <!-- Recent Transactions -->
+        <div class="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="flex flex-wrap justify-between items-center gap-3 p-6 border-b border-slate-100 bg-slate-50/50">
+                <h3 class="text-lg font-bold text-slate-800">Recent Transactions</h3>
+                @if(!$safeMode)
+                    <div class="flex items-center gap-2">
+                        <a href="{{ route('statement.download', ['format' => 'pdf']) }}" class="text-sm font-semibold bg-indigo-600 text-white px-4 py-2 rounded-full shadow-sm hover:bg-indigo-700 transition">
+                            Download PDF Statement
+                        </a>
+                        <a href="{{ route('statement.download', ['format' => 'csv']) }}" class="text-sm font-semibold bg-white border border-slate-200 text-slate-700 px-4 py-2 rounded-full shadow-sm hover:bg-slate-50 transition">
+                            Download CSV Statement
+                        </a>
+                    </div>
+                @endif
             </div>
 
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200">
+                    <thead class="bg-slate-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase">Date</th>
+                            <th class="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase">Reference</th>
+                            <th class="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase">Description</th>
+                            <th class="px-6 py-3 text-right text-xs font-bold text-slate-500 uppercase">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse($transactions as $trx)
+                            <tr>
+                                <td class="px-6 py-4 text-xs text-slate-500">{{ $trx->created_at->format('M d, Y H:i') }}</td>
+                                <td class="px-6 py-4 text-xs font-mono text-slate-700">{{ $trx->reference_no }}</td>
+                                <td class="px-6 py-4 text-sm text-slate-800">{{ $trx->description }}</td>
+                                <td class="px-6 py-4 text-sm font-bold text-right {{ $trx->type === 'credit' ? 'text-green-600' : 'text-red-600' }}">
+                                    {{ $trx->type === 'credit' ? '+' : '-' }}${{ number_format($trx->amount, 2) }}
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="4" class="px-6 py-6 text-center text-sm text-slate-400">
+                                    No transactions yet.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </x-app-layout>
