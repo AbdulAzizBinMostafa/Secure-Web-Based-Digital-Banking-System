@@ -169,6 +169,20 @@ class BankingController extends Controller
             ->header('Content-Disposition', 'attachment; filename="transaction_history.csv"');
     }
 
+    // --- 1.4 History ---
+    public function exportHistory() {
+        $transactions = Auth::user()->account->transactions()->latest()->get();
+        $csvHeader = "Date,Reference,Type,Description,Amount\n";
+        $csvData = "";
+        foreach ($transactions as $t) {
+            $csvData .= "{$t->created_at},{$t->reference_no},{$t->type},{$t->description},{$t->amount}\n";
+        }
+        
+        return response($csvHeader . $csvData)
+            ->header('Content-Type', 'text/csv')
+            ->header('Content-Disposition', 'attachment; filename="transaction_history.csv"');
+    }
+
     // --- 3.2 MD NAIMUL HAQUE: Generate TTL Link ---
     public function createPaymentLink(Request $request) {
         $request->validate(['amount' => 'required|numeric|min:1']);
