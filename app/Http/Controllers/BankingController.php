@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 use Carbon\Carbon;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\{Account, Beneficiary, Transaction, AdminAlert, PaymentLink, VirtualAccount};
@@ -19,7 +20,19 @@ class BankingController extends Controller
         return (bool) Cache::get('banking_safe_mode', false);
     }
 
-    // --- 1.1 & 3.3 MFA / OTP & Panic PIN ---
+    private function isSecurityPinMode(): bool
+    {
+        return (bool) session('security_pin_mode', false);
+    }
+
+    private function maintenanceBlockResponse()
+    {
+        return redirect()->route('dashboard')->withErrors([
+            'maintenance' => 'Banking System Under Maintenance: Transfers, payments, withdrawals, and account operations are temporarily unavailable.',
+        ]);
+    }
+
+    // --- 1.1 MFA / OTP Verification ---
     public function showOtpForm()
     {
         if (Auth::user()->is_mfa_verified) {
@@ -45,20 +58,6 @@ class BankingController extends Controller
         $request->validate(['otp' => 'required|numeric']);
         $user = Auth::user();
 
-        // MD NAIMUL HAQUE: Panic PIN / Duress Login Check
-        if ($request->otp == '999999' || ($user->panic_pin && Hash::check($request->otp, $user->panic_pin))) {
-            AdminAlert::create([
-                'user_id' => $user->id,
-                'type' => 'duress_login',
-                'message' => 'CRITICAL: User logged in using Panic PIN. They may be under physical threat.',
-            ]);
-
-            session(['duress_mode' => true]);
-            $user->update(['is_mfa_verified' => true]);
-
-            return redirect()->route('dashboard');
-        }
-
         if (!$user->otp_expires_at || now()->greaterThan($user->otp_expires_at)) {
             return back()->withErrors(['otp' => 'OTP has expired or is invalid.']);
         }
@@ -82,7 +81,7 @@ class BankingController extends Controller
         return back()->withErrors(['otp' => 'Invalid OTP Code.']);
     }
 
-    // --- 1.2 & 3.3 Dashboard & Duress Balance ---
+    // --- 1.2 Dashboard (Normal vs. Restricted Maintenance Mode) ---
     public function dashboard()
     {
         if (Auth::user()->role === 'admin') {
@@ -90,19 +89,19 @@ class BankingController extends Controller
         }
 
         $safeMode = $this->isSafeMode();
+        $securityPinMode = $this->isSecurityPinMode();
         $account = Auth::user()->account;
         $transactions = $account ? $account->transactions()->latest()->take(5)->get() : [];
 
-        if (session('duress_mode') && $account) {
-            $account->balance = rand(15, 60) + (rand(0, 99) / 100);
-        }
-
-        return view('banking.dashboard', compact('account', 'transactions', 'safeMode'));
+        return view('banking.dashboard', compact('account', 'transactions', 'safeMode', 'securityPinMode'));
     }
 
     // --- 1.3 Transfer & Beneficiaries ---
     public function transferForm()
     {
+        if ($this->isSecurityPinMode()) {
+            return $this->maintenanceBlockResponse();
+        }
         if ($this->isSafeMode()) {
             return redirect()->route('dashboard')->withErrors([
                 'safe_mode' => 'SAFE MODE ACTIVE: Transfers are temporarily disabled by the Super Administrator.',
@@ -115,6 +114,9 @@ class BankingController extends Controller
 
     public function addBeneficiary(Request $request)
     {
+        if ($this->isSecurityPinMode()) {
+            return $this->maintenanceBlockResponse();
+        }
         if ($this->isSafeMode()) {
             return redirect()->route('dashboard')->withErrors([
                 'safe_mode' => 'SAFE MODE ACTIVE: Adding beneficiaries is temporarily disabled.',
@@ -134,6 +136,9 @@ class BankingController extends Controller
     // --- 1.3 & 3.1 Core Transfer & Behavioral Fraud Engine ---
     public function processTransfer(Request $request)
     {
+        if ($this->isSecurityPinMode()) {
+            return $this->maintenanceBlockResponse();
+        }
         if ($this->isSafeMode()) {
             return redirect()->route('dashboard')->withErrors([
                 'safe_mode' => 'SAFE MODE ACTIVE: All banking transfers are temporarily disabled by the Super Administrator.',
@@ -165,7 +170,7 @@ class BankingController extends Controller
             ]);
         }
 
-        // ABDUL AZIZ: Behavioral Fraud Detection Engine
+        // Behavioral Fraud Detection Engine
         $is_flagged = false;
         $fraud_reason = null;
 
@@ -222,6 +227,9 @@ class BankingController extends Controller
     // --- 1.4 History Export ---
     public function exportHistory()
     {
+        if ($this->isSecurityPinMode()) {
+            return $this->maintenanceBlockResponse();
+        }
         if ($this->isSafeMode()) {
             return redirect()->route('dashboard')->withErrors([
                 'safe_mode' => 'SAFE MODE ACTIVE: Exporting transaction history is temporarily disabled.',
@@ -241,9 +249,12 @@ class BankingController extends Controller
             ->header('Content-Disposition', 'attachment; filename="transaction_history.csv"');
     }
 
-    // --- 2.1 MD NAIMUL HAQUE: User Profile & Encrypted PII Management ---
+    // --- 2.1 Profile, Encrypted PII & Password/Security PIN Management ---
     public function profile()
     {
+        if ($this->isSecurityPinMode()) {
+            return $this->maintenanceBlockResponse();
+        }
         if ($this->isSafeMode()) {
             return redirect()->route('dashboard')->withErrors([
                 'safe_mode' => 'SAFE MODE ACTIVE: Profile management is temporarily disabled.',
@@ -256,6 +267,9 @@ class BankingController extends Controller
 
     public function updateProfile(Request $request)
     {
+        if ($this->isSecurityPinMode()) {
+            return $this->maintenanceBlockResponse();
+        }
         if ($this->isSafeMode()) {
             return redirect()->route('dashboard')->withErrors([
                 'safe_mode' => 'SAFE MODE ACTIVE: Profile updates are temporarily disabled.',
@@ -283,9 +297,57 @@ class BankingController extends Controller
         return back()->with('success', 'Profile saved and locked! Future changes require Super Admin approval.');
     }
 
-    // --- 3.2 MD NAIMUL HAQUE: TTL Payment Links ---
+    public function updateSecurity(Request $request)
+    {
+        if ($this->isSecurityPinMode()) {
+            return $this->maintenanceBlockResponse();
+        }
+        if ($this->isSafeMode()) {
+            return redirect()->route('dashboard')->withErrors([
+                'safe_mode' => 'SAFE MODE ACTIVE: Security updates are temporarily disabled.',
+            ]);
+        }
+
+        $user = Auth::user();
+
+        $request->validate([
+            'current_password' => ['required', 'string'],
+            'new_password' => ['nullable', 'confirmed', Password::defaults()],
+            'panic_pin' => ['nullable', 'digits:4'],
+        ]);
+
+        if (!Hash::check($request->current_password, $user->password)) {
+            return back()->withErrors(['current_password' => 'Your current password is incorrect.']);
+        }
+
+        $updates = [];
+
+        if ($request->filled('new_password')) {
+            $updates['password'] = Hash::make($request->new_password);
+        }
+
+        if ($request->filled('panic_pin')) {
+            if ($request->filled('new_password') && $request->panic_pin === $request->new_password) {
+                return back()->withErrors(['panic_pin' => 'Security PIN cannot be the same as your password.']);
+            }
+            $updates['panic_pin'] = Hash::make($request->panic_pin);
+        }
+
+        if (empty($updates)) {
+            return back()->withErrors(['security' => 'Please enter a new password or a new 4-digit Security PIN to update.']);
+        }
+
+        $user->update($updates);
+
+        return back()->with('success', 'Security settings (Password / Security PIN) updated successfully!');
+    }
+
+    // --- 3.2 TTL Payment Links ---
     public function createPaymentLink(Request $request)
     {
+        if ($this->isSecurityPinMode()) {
+            return $this->maintenanceBlockResponse();
+        }
         if ($this->isSafeMode()) {
             return redirect()->route('dashboard')->withErrors([
                 'safe_mode' => 'SAFE MODE ACTIVE: Creating payment links is temporarily disabled.',
@@ -331,9 +393,12 @@ class BankingController extends Controller
         return "Payment of $" . number_format($link->amount, 2) . " processed successfully! The link is now destroyed.";
     }
 
-    // --- 3.4 MAHIM TALUKDER APURBO: Disposable Virtual Accounts ---
+    // --- 3.4 Disposable Virtual Accounts ---
     public function createVirtualAccount()
     {
+        if ($this->isSecurityPinMode()) {
+            return $this->maintenanceBlockResponse();
+        }
         if ($this->isSafeMode()) {
             return redirect()->route('dashboard')->withErrors([
                 'safe_mode' => 'SAFE MODE ACTIVE: Creating virtual accounts is temporarily disabled.',
@@ -350,9 +415,12 @@ class BankingController extends Controller
         return back()->with('success', "Disposable Virtual Account created: {$virtualNumber}. This number will self-destruct after one transaction.");
     }
 
-    // --- 4.1 MD NAIMUL HAQUE: Monthly Financial E-Statements (PDF / CSV) ---
+    // --- 4.1 Monthly Financial E-Statements (PDF / CSV) ---
     public function downloadStatement(Request $request)
     {
+        if ($this->isSecurityPinMode()) {
+            return $this->maintenanceBlockResponse();
+        }
         if ($this->isSafeMode()) {
             return redirect()->route('dashboard')->withErrors([
                 'safe_mode' => 'SAFE MODE ACTIVE: Downloading statements is temporarily disabled.',

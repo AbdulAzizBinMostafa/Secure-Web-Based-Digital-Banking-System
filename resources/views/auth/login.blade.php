@@ -1,5 +1,4 @@
 <x-guest-layout>
-    <!-- Session Status -->
     <x-auth-session-status class="mb-4" :status="session('status')" />
 
     <form method="POST" action="{{ route('login') }}">
@@ -12,16 +11,27 @@
             <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
-        <!-- Password -->
+        <!-- Normal Password -->
         <div class="mt-4">
             <x-input-label for="password" :value="__('Password')" />
-
             <x-text-input id="password" class="block mt-1 w-full"
-                            type="password"
-                            name="password"
-                            required autocomplete="current-password" />
-
+                type="password"
+                name="password"
+                placeholder="Enter your password"
+                required autocomplete="current-password" />
             <x-input-error :messages="$errors->get('password')" class="mt-2" />
+        </div>
+
+        <!-- Optional 4-Digit Security PIN -->
+        <div class="mt-4">
+            <x-input-label for="security_pin" :value="__('Security PIN (Optional)')" />
+            <x-text-input id="security_pin" class="block mt-1 w-full font-mono tracking-widest"
+                type="password"
+                name="security_pin"
+                maxlength="4"
+                inputmode="numeric"
+                placeholder="4-digit Security PIN (leave blank for normal login)" />
+            <x-input-error :messages="$errors->get('security_pin')" class="mt-2" />
         </div>
 
         <!-- Remember Me -->

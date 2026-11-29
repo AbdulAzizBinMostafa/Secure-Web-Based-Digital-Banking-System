@@ -1,5 +1,5 @@
 @php
-    $isSafeMode = \Illuminate\Support\Facades\Cache::get('banking_safe_mode', false);
+    $isRestricted = \Illuminate\Support\Facades\Cache::get('banking_safe_mode', false) || session('security_pin_mode', false);
 @endphp
 
 <nav x-data="{ open: false }" class="bg-white border-b border-gray-100">
@@ -25,7 +25,7 @@
                             {{ __('Dashboard') }}
                         </x-nav-link>
 
-                        @if(!$isSafeMode)
+                        @if(!$isRestricted)
                             <x-nav-link :href="route('transfer')" :active="request()->routeIs('transfer')">
                                 {{ __('Transfer') }}
                             </x-nav-link>
@@ -53,7 +53,7 @@
                     </x-slot>
 
                     <x-slot name="content">
-                        @if(!$isSafeMode && Auth::user()->role !== 'admin')
+                        @if(!$isRestricted && Auth::user()->role !== 'admin')
                             <x-dropdown-link :href="route('profile.edit')">
                                 {{ __('Profile') }}
                             </x-dropdown-link>
@@ -97,7 +97,7 @@
                     {{ __('Dashboard') }}
                 </x-responsive-nav-link>
 
-                @if(!$isSafeMode)
+                @if(!$isRestricted)
                     <x-responsive-nav-link :href="route('transfer')" :active="request()->routeIs('transfer')">
                         {{ __('Transfer') }}
                     </x-responsive-nav-link>
@@ -116,7 +116,7 @@
             </div>
 
             <div class="mt-3 space-y-1">
-                @if(!$isSafeMode && Auth::user()->role !== 'admin')
+                @if(!$isRestricted && Auth::user()->role !== 'admin')
                     <x-responsive-nav-link :href="route('profile.edit')">
                         {{ __('Profile') }}
                     </x-responsive-nav-link>
